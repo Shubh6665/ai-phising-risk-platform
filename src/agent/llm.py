@@ -198,6 +198,7 @@ def generate_deterministic_degraded_explanation(
         ],
         evidence_references=evidence_refs,
         provider_used=None,
+        model_name=None,
         generation_status=status,
     )
 
@@ -242,6 +243,50 @@ def get_fallback_llm() -> BaseChatModel | None:
         return None
 
 
+def _invoke_provider(
+    llm: BaseChatModel,
+    messages: list[SystemMessage | HumanMessage],
+    *,
+    provider_name: str,
+    model_name: str,
+    generation_status: str,
+    request_id: str | None,
+) -> InvestigationExplanation | None:
+    """Invoke a single LLM provider with strict Pydantic structured-output validation."""
+    try:
+        structured_model = llm.with_structured_output(InvestigationExplanation)
+        res = structured_model.invoke(messages)
+        if isinstance(res, InvestigationExplanation):
+            return InvestigationExplanation(
+                summary=res.summary,
+                key_findings=res.key_findings,
+                risk_explanation=res.risk_explanation,
+                recommended_actions=res.recommended_actions,
+                limitations=res.limitations,
+                evidence_references=res.evidence_references,
+                provider_used=provider_name,
+                model_name=model_name,
+                generation_status=generation_status,
+            )
+        if isinstance(res, dict):
+            data = dict(res)
+            data["provider_used"] = provider_name
+            data["model_name"] = model_name
+            data["generation_status"] = generation_status
+            return InvestigationExplanation.model_validate(data)
+        raise ValueError(f"Unexpected structured output type: {type(res).__name__}")
+    except Exception as e:
+        log_event = "primary_llm_call_failed" if provider_name == "google" else "fallback_llm_call_failed"
+        logger.warning(
+            log_event,
+            provider=provider_name,
+            model_name=model_name,
+            error_type=type(e).__name__,
+            request_id=request_id,
+        )
+        return None
+
+
 def generate_investigation_explanation(
     state: PhishingAnalysisState,
     primary_llm: BaseChatModel | None = None,
@@ -253,80 +298,48 @@ def generate_investigation_explanation(
         return generate_deterministic_degraded_explanation(state, status="disabled")
 
     prompt_text = build_minimized_investigation_prompt(state)
-    messages = [
+    messages: list[SystemMessage | HumanMessage] = [
         SystemMessage(content=SYSTEM_PROMPT),
         HumanMessage(content=prompt_text),
     ]
+    request_id = state.get("request_id")
 
     # 1. Attempt Primary Provider (Google Gemini)
     if primary_llm is None:
         primary_llm = get_primary_llm()
 
     if primary_llm is not None:
-        try:
-            structured_model = primary_llm.with_structured_output(InvestigationExplanation)
-            res = structured_model.invoke(messages)
-            if isinstance(res, InvestigationExplanation):
-                # Enrich with provider metadata
-                return InvestigationExplanation(
-                    summary=res.summary,
-                    key_findings=res.key_findings,
-                    risk_explanation=res.risk_explanation,
-                    recommended_actions=res.recommended_actions,
-                    limitations=res.limitations,
-                    evidence_references=res.evidence_references,
-                    provider_used="google",
-                    generation_status="completed",
-                )
-            elif isinstance(res, dict):
-                data = dict(res)
-                data["provider_used"] = "google"
-                data["generation_status"] = "completed"
-                return InvestigationExplanation.model_validate(data)
-        except Exception as e:
-            logger.warning(
-                "primary_llm_call_failed",
-                provider="google",
-                error_type=type(e).__name__,
-                request_id=state.get("request_id"),
-            )
+        result = _invoke_provider(
+            primary_llm,
+            messages,
+            provider_name="google",
+            model_name=settings.LLM_MODEL,
+            generation_status="completed",
+            request_id=request_id,
+        )
+        if result is not None:
+            return result
 
     # 2. Attempt Fallback Provider (Groq)
     if fallback_llm is None:
         fallback_llm = get_fallback_llm()
 
     if fallback_llm is not None:
-        try:
-            structured_model = fallback_llm.with_structured_output(InvestigationExplanation)
-            res = structured_model.invoke(messages)
-            if isinstance(res, InvestigationExplanation):
-                return InvestigationExplanation(
-                    summary=res.summary,
-                    key_findings=res.key_findings,
-                    risk_explanation=res.risk_explanation,
-                    recommended_actions=res.recommended_actions,
-                    limitations=res.limitations,
-                    evidence_references=res.evidence_references,
-                    provider_used="groq",
-                    generation_status="fallback",
-                )
-            elif isinstance(res, dict):
-                data = dict(res)
-                data["provider_used"] = "groq"
-                data["generation_status"] = "fallback"
-                return InvestigationExplanation.model_validate(data)
-        except Exception as e:
-            logger.warning(
-                "fallback_llm_call_failed",
-                provider="groq",
-                error_type=type(e).__name__,
-                request_id=state.get("request_id"),
-            )
+        result = _invoke_provider(
+            fallback_llm,
+            messages,
+            provider_name="groq",
+            model_name=settings.FALLBACK_LLM_MODEL,
+            generation_status="fallback",
+            request_id=request_id,
+        )
+        if result is not None:
+            return result
 
     # 3. Graceful Bounded Degradation
     logger.info(
         "llm_generation_degraded_to_deterministic_rules",
-        request_id=state.get("request_id"),
+        request_id=request_id,
     )
     return generate_deterministic_degraded_explanation(state, status="degraded")
 

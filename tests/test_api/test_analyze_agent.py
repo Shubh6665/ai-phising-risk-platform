@@ -196,6 +196,7 @@ def test_analyze_with_agent_findings_and_explanation(
         assert explanation is not None
         assert explanation["summary"] == mock_explanation.summary
         assert explanation["provider_used"] == "google"
+        assert explanation["model_name"] == settings.LLM_MODEL
         assert explanation["generation_status"] == "completed"
         assert len(explanation["recommended_actions"]) == 2
 
@@ -457,4 +458,244 @@ def test_analyze_offline_guarantee_no_network_access(
         assert data["risk_score"] > 0
         assert len(data["url_analysis"]) == 1
         assert data["explanation"] is not None
+
+
+def test_analyze_passes_exact_phase5_state_and_rag_evidence_to_graph(
+    agent_test_app, mock_sample_probabilities, sample_evidence_hits
+):
+    """Verify exact Phase 5 scoring, DB ID, and Phase 7 evidence are passed into LangGraph."""
+    agent_test_app.dependency_overrides[get_rag_retriever] = (
+        lambda: lambda query, top_k=3: sample_evidence_hits
+    )
+
+    real_graph = build_investigation_graph(embedder=DummyEmbedder(dimension=384))
+    captured_states = []
+
+    class CapturingGraph:
+        def invoke(self, state):
+            captured_states.append(dict(state))
+            return real_graph.invoke(state)
+
+    agent_test_app.dependency_overrides[get_investigation_graph] = lambda: CapturingGraph()
+
+    with TestClient(agent_test_app) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            json={
+                "text": "URGENT verify your account at http://192.168.1.100:8080/auth",
+                "subject": "Security Check",
+            },
+            headers={"X-Request-ID": "req-capture-state-01"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+
+    assert len(captured_states) == 1
+    passed = captured_states[0]
+    assert passed["request_id"] == "req-capture-state-01"
+    assert passed["analysis_id"] == data["analysis_id"]
+    assert passed["ml_probability"] == data["ml_probability"] == 0.8
+    assert passed["nlp_probability"] == data["nlp_probability"] == 0.85
+    assert passed["rule_bonus"] == data["rule_bonus"]
+    assert passed["risk_score"] == data["risk_score"]
+    assert passed["classification"] == data["classification"]
+    assert passed["evidence_already_retrieved"] is True
+    assert len(passed["retrieved_evidence"]) == 2
+    assert passed["retrieved_evidence"][0]["chunk_id"] == "attack_patterns_001_abc123456789"
+
+
+def test_analyze_gemini_failure_then_groq_fallback_success(
+    agent_test_app, mock_sample_probabilities, sample_evidence_hits
+):
+    """Verify API gracefully falls back to Groq when primary Gemini provider fails."""
+    agent_test_app.dependency_overrides[get_rag_retriever] = (
+        lambda: lambda query, top_k=3: sample_evidence_hits
+    )
+
+    failing_primary = MagicMock()
+    failing_primary.with_structured_output.return_value.invoke.side_effect = TimeoutError("Gemini timeout")
+
+    groq_explanation = InvestigationExplanation(
+        summary="Groq fallback briefing: high-risk credential harvesting email.",
+        key_findings=["Urgency language and IP host observed"],
+        risk_explanation="Composite risk score triggered escalation.",
+        recommended_actions=["Review email in SOC quarantine queue"],
+        limitations=["Offline inspection only"],
+        evidence_references=["attack_patterns_001_abc123456789"],
+    )
+    succeeding_groq = MagicMock()
+    succeeding_groq.with_structured_output.return_value.invoke.return_value = groq_explanation
+
+    graph = build_investigation_graph(
+        embedder=DummyEmbedder(dimension=384),
+        primary_llm=failing_primary,
+        fallback_llm=succeeding_groq,
+    )
+    agent_test_app.dependency_overrides[get_investigation_graph] = lambda: graph
+
+    with TestClient(agent_test_app) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            json={"text": "URGENT verify account http://192.168.1.50/login", "subject": "Alert"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+
+    exp = data["explanation"]
+    assert exp["provider_used"] == "groq"
+    assert exp["model_name"] == settings.FALLBACK_LLM_MODEL
+    assert exp["generation_status"] == "fallback"
+    assert exp["summary"] == groq_explanation.summary
+    assert data["risk_score"] > 80.0
+    assert data["classification"] == "Critical"
+
+
+def test_analyze_llm_disabled_returns_disabled_status(
+    agent_test_app, mock_sample_probabilities, monkeypatch
+):
+    """Verify LLM_ENABLED=False returns deterministic explanation with status 'disabled'."""
+    monkeypatch.setattr(settings, "LLM_ENABLED", False)
+
+    with TestClient(agent_test_app) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            json={"text": "URGENT: Confirm account at http://192.168.1.1/login", "subject": "Verify"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+
+    exp = data["explanation"]
+    assert exp is not None
+    assert exp["generation_status"] == "disabled"
+    assert exp["provider_used"] is None
+    assert exp["model_name"] is None
+    assert data["risk_score"] > 80.0
+    assert data["classification"] == "Critical"
+    assert data["requires_escalation"] is True
+
+
+def test_analyze_invalid_llm_structured_output_degrades_safely(
+    agent_test_app, mock_sample_probabilities, sample_evidence_hits
+):
+    """Verify invalid/non-schema LLM structured output degrades safely without breaking API."""
+    agent_test_app.dependency_overrides[get_rag_retriever] = (
+        lambda: lambda query, top_k=3: sample_evidence_hits
+    )
+
+    bad_primary = MagicMock()
+    bad_primary.with_structured_output.return_value.invoke.return_value = None
+
+    bad_fallback = MagicMock()
+    bad_fallback.with_structured_output.return_value.invoke.return_value = "unstructured garbage"
+
+    graph = build_investigation_graph(
+        embedder=DummyEmbedder(dimension=384),
+        primary_llm=bad_primary,
+        fallback_llm=bad_fallback,
+    )
+    agent_test_app.dependency_overrides[get_investigation_graph] = lambda: graph
+
+    with TestClient(agent_test_app) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            json={"text": "URGENT verify at http://10.0.0.5/login", "subject": "Alert"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+
+    exp = data["explanation"]
+    assert exp["generation_status"] == "degraded"
+    assert exp["provider_used"] is None
+    assert exp["model_name"] is None
+    assert data["classification"] == "Critical"
+    assert data["requires_escalation"] is True
+
+
+def test_analyze_no_raw_email_or_secrets_in_logs_or_llm_prompt(
+    agent_test_app, mock_sample_probabilities, monkeypatch, capsys
+):
+    """Verify raw email body, query secrets, and provider API keys never enter logs or LLM prompts."""
+    google_secret = "DUMMY_GOOGLE_SECRET_KEY_VALUE_123"
+    groq_secret = "DUMMY_GROQ_SECRET_KEY_VALUE_456"
+    monkeypatch.setattr(settings, "GOOGLE_API_KEY", google_secret)
+    monkeypatch.setattr(settings, "GROQ_API_KEY", groq_secret)
+
+    captured_prompts = []
+    mock_llm = MagicMock()
+
+    def capture_invoke(messages):
+        captured_prompts.append(messages)
+        return InvestigationExplanation(
+            summary="Safe grounded explanation.",
+            key_findings=["Observed login domain"],
+            risk_explanation="Risk determined by ML and NLP.",
+            recommended_actions=["Review email safely"],
+            limitations=["Offline inspection"],
+            evidence_references=[],
+        )
+
+    mock_llm.with_structured_output.return_value.invoke.side_effect = capture_invoke
+    graph = build_investigation_graph(embedder=DummyEmbedder(dimension=384), primary_llm=mock_llm)
+    agent_test_app.dependency_overrides[get_investigation_graph] = lambda: graph
+
+    raw_body_canary = "RAW_BODY_CANARY_DO_NOT_EXFILTRATE_9988"
+    url_token_canary = "SECRET_URL_SESSION_TOKEN_7766"
+
+    with TestClient(agent_test_app) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            json={
+                "text": f"Confidential: {raw_body_canary}. Login at https://portal.example.com/auth?session={url_token_canary}",
+                "subject": "Account Notice",
+            },
+        )
+        assert response.status_code == 200
+
+    captured_io = capsys.readouterr()
+    combined_logs = captured_io.out + captured_io.err
+
+    # 1. Prompt sent to LLM must not contain raw body, URL query tokens, or API keys
+    assert len(captured_prompts) == 1
+    prompt_str = "\n".join(str(m.content) for m in captured_prompts[0])
+    assert raw_body_canary not in prompt_str
+    assert url_token_canary not in prompt_str
+    assert google_secret not in prompt_str
+    assert groq_secret not in prompt_str
+    assert "portal.example.com" in prompt_str
+
+    # 2. Structured logs must not contain raw body, URL query tokens, or API keys
+    assert raw_body_canary not in combined_logs
+    assert url_token_canary not in combined_logs
+    assert google_secret not in combined_logs
+    assert groq_secret not in combined_logs
+
+
+def test_analyze_reuses_singleton_llm_clients_across_requests(
+    agent_test_app, mock_sample_probabilities
+):
+    """Verify injected LLM singletons inside compiled graph are reused without per-request recreation."""
+    mock_primary = MagicMock()
+    mock_primary.with_structured_output.return_value.invoke.return_value = InvestigationExplanation(
+        summary="Grounded summary.",
+        key_findings=["Signal A"],
+        risk_explanation="Scoring logic.",
+        recommended_actions=["Review"],
+        limitations=["Offline only"],
+        evidence_references=[],
+    )
+    graph = build_investigation_graph(embedder=DummyEmbedder(dimension=384), primary_llm=mock_primary)
+    agent_test_app.dependency_overrides[get_investigation_graph] = lambda: graph
+
+    with (
+        patch("src.agent.llm.get_primary_llm") as mock_get_primary,
+        patch("src.agent.llm.get_fallback_llm") as mock_get_fallback,
+        TestClient(agent_test_app) as client,
+    ):
+        r1 = client.post("/api/v1/analyze", json={"text": "First email https://one.example.com"})
+        r2 = client.post("/api/v1/analyze", json={"text": "Second email https://two.example.com"})
+        assert r1.status_code == 200
+        assert r2.status_code == 200
+        mock_get_primary.assert_not_called()
+        mock_get_fallback.assert_not_called()
+        assert mock_primary.with_structured_output.call_count == 2
 

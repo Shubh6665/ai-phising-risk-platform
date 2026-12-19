@@ -187,6 +187,10 @@ class InvestigationExplanation(BaseModel):
         default=None,
         description="LLM provider that generated the response ('google', 'groq', or None if degraded).",
     )
+    model_name: str | None = Field(
+        default=None,
+        description="Model identifier used for explanation generation (e.g., 'gemini-3.8-flash', 'openai/gpt-oss-120b', or None if degraded).",
+    )
     generation_status: str = Field(
         default="completed",
         description="Status of generation: 'completed', 'fallback', 'degraded', 'error', or 'disabled'.",

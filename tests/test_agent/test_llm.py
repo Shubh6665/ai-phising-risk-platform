@@ -132,6 +132,7 @@ def test_primary_provider_success(sample_investigation_state):
     )
 
     assert result.provider_used == "google"
+    assert result.model_name == settings.LLM_MODEL
     assert result.generation_status == "completed"
     assert result.summary == expected_explanation.summary
     assert "attack_patterns_0_abc" in result.evidence_references
@@ -167,6 +168,7 @@ def test_fallback_provider_success_when_primary_fails(sample_investigation_state
     )
 
     assert result.provider_used == "groq"
+    assert result.model_name == settings.FALLBACK_LLM_MODEL
     assert result.generation_status == "fallback"
     assert "Fallback generated" in result.summary
 
@@ -186,6 +188,7 @@ def test_both_providers_fail_graceful_degradation(sample_investigation_state):
     )
 
     assert result.provider_used is None
+    assert result.model_name is None
     assert result.generation_status == "degraded"
     assert "Automated recommended operational action is: Automated Quarantine" in result.summary
     assert any("Generative LLM narrative unavailable" in lim for lim in result.limitations)
@@ -199,6 +202,7 @@ def test_llm_generation_disabled_by_config(sample_investigation_state, monkeypat
     result = generate_investigation_explanation(sample_investigation_state)
 
     assert result.provider_used is None
+    assert result.model_name is None
     assert result.generation_status == "disabled"
     assert "78.0" in result.summary
 
@@ -212,5 +216,26 @@ def test_deterministic_degraded_explanation_output_shape(sample_investigation_st
     assert len(degraded.key_findings) >= 3
     assert len(degraded.recommended_actions) >= 1
     assert degraded.provider_used is None
+    assert degraded.model_name is None
     assert degraded.generation_status == "degraded"
+
+
+def test_invalid_structured_output_falls_back_and_degrades(sample_investigation_state):
+    """Verify non-schema or malformed LLM outputs trigger fallback and bounded degradation."""
+    invalid_primary = MagicMock()
+    invalid_primary.with_structured_output.return_value.invoke.return_value = "Not a structured schema"
+
+    invalid_fallback = MagicMock()
+    invalid_fallback.with_structured_output.return_value.invoke.return_value = {"wrong_field": 123}
+
+    result = generate_investigation_explanation(
+        state=sample_investigation_state,
+        primary_llm=invalid_primary,
+        fallback_llm=invalid_fallback,
+    )
+
+    assert result.provider_used is None
+    assert result.model_name is None
+    assert result.generation_status == "degraded"
+    assert "Automated recommended operational action" in result.summary
 

@@ -89,6 +89,22 @@ def test_provider_initialization_without_keys(monkeypatch):
     assert get_fallback_llm() is None
 
 
+def test_provider_initialization_disables_blocking_sdk_retries(monkeypatch):
+    """Verify Gemini and Groq clients disable internal SDK retries so fallback triggers promptly."""
+    monkeypatch.setattr(settings, "GOOGLE_API_KEY", "test-google-key")
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "test-groq-key")
+
+    with (
+        patch("langchain_google_genai.ChatGoogleGenerativeAI") as mock_gemini_cls,
+        patch("langchain_groq.ChatGroq") as mock_groq_cls,
+    ):
+        get_primary_llm()
+        get_fallback_llm()
+
+        assert mock_gemini_cls.call_args.kwargs["max_retries"] == 0
+        assert mock_groq_cls.call_args.kwargs["max_retries"] == 0
+
+
 def test_input_minimization_and_url_sanitization(sample_investigation_state):
     """Verify prompt minimizes input and strips sensitive query tokens and raw body text."""
     prompt = build_minimized_investigation_prompt(sample_investigation_state)

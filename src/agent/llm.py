@@ -217,6 +217,7 @@ def get_primary_llm() -> BaseChatModel | None:
             temperature=settings.LLM_TEMPERATURE,
             timeout=settings.LLM_TIMEOUT_SECONDS,
             max_output_tokens=settings.LLM_MAX_TOKENS,
+            max_retries=0,
         )
     except Exception as e:
         logger.warning("primary_llm_init_failed", provider="google", error=str(e))
@@ -235,8 +236,9 @@ def get_fallback_llm() -> BaseChatModel | None:
             model=settings.FALLBACK_LLM_MODEL,
             groq_api_key=api_key,
             temperature=settings.LLM_TEMPERATURE,
-            timeout=settings.LLM_TIMEOUT_SECONDS,
+            request_timeout=settings.LLM_TIMEOUT_SECONDS,
             max_tokens=settings.LLM_MAX_TOKENS,
+            max_retries=0,
         )
     except Exception as e:
         logger.warning("fallback_llm_init_failed", provider="groq", error=str(e))

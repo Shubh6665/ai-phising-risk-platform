@@ -261,32 +261,26 @@ export const DashboardPage: React.FC = () => {
         {result && (
           <>
             <section className="grid grid-cols-1 border-t border-[#111110] lg:grid-cols-12" aria-label="Model analysis and explanation">
-              <motion.div
-                {...sectionMotion}
-                transition={{ ...revealTransition, delay: 0.04 }}
-                className="border-b border-[#111110] lg:col-span-5 lg:border-b-0 lg:border-r lg:border-[#D4CFC3]"
-              >
-                <ModelBreakdown
-                  mlProbability={result.ml_probability}
-                  nlpProbability={result.nlp_probability}
-                  ruleBonus={result.rule_bonus}
-                  requiresEscalation={result.requires_escalation}
-                />
-              </motion.div>
-              <motion.div {...sectionMotion} transition={{ ...revealTransition, delay: 0.08 }} className="lg:col-span-7">
+              <div className="flex flex-col divide-y divide-[#111110] border-b border-[#111110] lg:col-span-5 lg:border-b-0 lg:border-r lg:border-[#D4CFC3]">
+                <motion.div {...sectionMotion} transition={{ ...revealTransition, delay: 0.04 }}>
+                  <ModelBreakdown
+                    mlProbability={result.ml_probability}
+                    nlpProbability={result.nlp_probability}
+                    ruleBonus={result.rule_bonus}
+                    requiresEscalation={result.requires_escalation}
+                  />
+                </motion.div>
+                <motion.div {...sectionMotion} transition={{ ...revealTransition, delay: 0.08 }}>
+                  <InvestigationFindings urls={result.url_analysis} />
+                </motion.div>
+              </div>
+              <motion.div {...sectionMotion} transition={{ ...revealTransition, delay: 0.06 }} className="lg:col-span-7">
                 <ExplanationPanel explanation={result.explanation} />
               </motion.div>
             </section>
 
-            <section className="grid grid-cols-1 border-t border-[#111110] lg:grid-cols-12" aria-label="Investigation evidence">
-              <motion.div
-                {...sectionMotion}
-                transition={{ ...revealTransition, delay: 0.04 }}
-                className="border-b border-[#111110] lg:col-span-5 lg:border-b-0 lg:border-r lg:border-[#D4CFC3]"
-              >
-                <InvestigationFindings urls={result.url_analysis} />
-              </motion.div>
-              <motion.div {...sectionMotion} transition={{ ...revealTransition, delay: 0.08 }} className="lg:col-span-7">
+            <section className="border-t border-[#111110]" aria-label="Investigation evidence">
+              <motion.div {...sectionMotion} transition={{ ...revealTransition, delay: 0.1 }}>
                 <EvidenceList evidence={result.evidence} status={result.evidence_status} />
               </motion.div>
             </section>

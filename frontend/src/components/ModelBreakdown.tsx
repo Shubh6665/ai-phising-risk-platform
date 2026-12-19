@@ -16,21 +16,24 @@ export const ModelBreakdown: React.FC<ModelBreakdownProps> = ({
 }) => {
   const divergence = Math.abs(mlProbability - nlpProbability);
   const isDivergent = divergence > 0.30;
+  const mlPoints = mlProbability * 40;
+  const nlpPoints = nlpProbability * 40;
+
   const chartData = [
     { name: "Random Forest", value: +(mlProbability * 100).toFixed(1) },
     { name: "DistilBERT", value: +(nlpProbability * 100).toFixed(1) },
   ];
   const inputs = [
-    { label: "Random Forest", value: `${(mlProbability * 100).toFixed(1)}%`, weight: "Weight 0.40", color: "#111110", width: mlProbability * 100 },
-    { label: "DistilBERT", value: `${(nlpProbability * 100).toFixed(1)}%`, weight: "Weight 0.40", color: "#D92B2B", width: nlpProbability * 100 },
-    { label: "Rule bonus", value: `+${ruleBonus.toFixed(1)}`, weight: "+10 pts each · max +20", color: "#A66008", width: Math.min(100, ruleBonus * 5) },
+    { label: "Random Forest", value: `${(mlProbability * 100).toFixed(1)}%`, weight: "Weight 0.40", pts: `+${mlPoints.toFixed(1)} pts`, color: "#111110", width: mlProbability * 100 },
+    { label: "DistilBERT", value: `${(nlpProbability * 100).toFixed(1)}%`, weight: "Weight 0.40", pts: `+${nlpPoints.toFixed(1)} pts`, color: "#D92B2B", width: nlpProbability * 100 },
+    { label: "Rule bonus", value: `+${ruleBonus.toFixed(1)}`, weight: "+10 pts each · max +20", pts: `+${ruleBonus.toFixed(1)} pts`, color: "#A66008", width: Math.min(100, ruleBonus * 5) },
   ];
 
   return (
-    <section className="flex h-full flex-col bg-[#FAF8F4]" aria-label="Model breakdown">
+    <section className="flex flex-col bg-[#FAF8F4]" aria-label="Model breakdown">
       <header className="flex items-start justify-between gap-3 border-b border-[#D4CFC3] px-5 py-4 sm:px-7">
         <div>
-          <p className="label">01 / Model Inputs</p>
+          <p className="label">01 · Model Inputs</p>
           <h2 className="mt-1.5 font-serif text-[25px] leading-none tracking-[-0.02em] text-ink">
             The score, <span className="italic">unpacked.</span>
           </h2>
@@ -50,7 +53,10 @@ export const ModelBreakdown: React.FC<ModelBreakdownProps> = ({
                 {item.label}
                 <span className="ml-2 font-mono text-[9px] font-normal text-muted">{item.weight}</span>
               </span>
-              <span className="font-mono text-[11px] font-medium tabular-nums text-ink">{item.value}</span>
+              <span className="flex items-baseline gap-2.5 font-mono tabular-nums">
+                <span className="text-[9px] text-muted">{item.pts}</span>
+                <span className="text-[11px] font-semibold text-ink">{item.value}</span>
+              </span>
             </div>
             <div className="h-[5px] overflow-hidden bg-[#E5E1D7]">
               <div className="h-full transition-[width] duration-500" style={{ width: `${item.width}%`, backgroundColor: item.color }} />
@@ -59,7 +65,7 @@ export const ModelBreakdown: React.FC<ModelBreakdownProps> = ({
         ))}
       </div>
 
-      <div className="h-[122px] px-4 pb-2 sm:px-5" aria-label="Model probability chart">
+      <div className="h-[112px] px-4 pb-2 sm:px-5" aria-label="Model probability chart">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chartData} layout="vertical" margin={{ left: 0, right: 12, top: 0, bottom: 0 }} barCategoryGap={14}>
             <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 8.5, fill: "#76726A", fontFamily: "JetBrains Mono" }} axisLine={{ stroke: "#D4CFC3" }} tickLine={false} tickFormatter={(value) => `${value}%`} />
@@ -78,21 +84,21 @@ export const ModelBreakdown: React.FC<ModelBreakdownProps> = ({
         </ResponsiveContainer>
       </div>
 
-      <div className="mt-auto border-t border-[#D4CFC3] bg-[#F3F0EA]/70 px-5 py-4 sm:px-7">
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between gap-3">
+      <div className="border-t border-[#D4CFC3] bg-[#F3F0EA]/70 px-5 py-4 sm:px-7">
+        <div className="grid divide-y divide-[#D4CFC3] border-b border-[#D4CFC3] pb-2.5 text-[9px]">
+          <div className="flex items-center justify-between gap-3 pb-2">
             <span className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-muted">Decision Basis</span>
-            <span className="font-mono text-[9px] text-ink">0.40 ML + 0.40 NLP + RULES</span>
+            <span className="font-mono text-ink">0.40 ML + 0.40 NLP + RULES</span>
           </div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 pt-2">
             <span className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-muted">Escalation Gate</span>
-            <span className={`font-mono text-[9px] font-semibold uppercase tracking-[0.1em] ${requiresEscalation ? "text-threat-critical" : "text-threat-low"}`}>
+            <span className={`font-mono font-semibold uppercase tracking-[0.1em] ${requiresEscalation ? "text-threat-critical" : "text-threat-low"}`}>
               {requiresEscalation ? "REVIEW REQUIRED" : "NO TRIGGER"}
             </span>
           </div>
         </div>
         <p className="mt-2.5 text-[10px] leading-4 text-muted">
-          Escalate at score ≥ 60 or model divergence &gt; 0.30. The LLM does not set the risk score.
+          Escalate at score ≥ 60 or model divergence &gt; 0.30. The LLM never sets the score.
         </p>
       </div>
     </section>

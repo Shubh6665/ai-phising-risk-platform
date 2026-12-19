@@ -20,10 +20,10 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidence, status }) 
   const unavailable = status !== "retrieved" || evidence.length === 0;
 
   return (
-    <section className="flex h-full flex-col bg-[#FAF8F4]" aria-label="Security evidence">
+    <section className="flex flex-col bg-[#FAF8F4]" aria-label="Security evidence">
       <header className="flex items-center justify-between gap-3 border-b border-[#D4CFC3] px-5 py-4 sm:px-7">
         <div>
-          <p className="label">04 / Grounded Context</p>
+          <p className="label">04 · Grounded Context</p>
           <h2 className="mt-1.5 font-serif text-[25px] leading-none tracking-[-0.02em] text-ink">
             Source <span className="italic">citations.</span>
           </h2>
@@ -46,31 +46,35 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidence, status }) 
                   type="button"
                   onClick={() => setExpandedId(isOpen ? null : item.chunk_id)}
                   aria-expanded={isOpen}
-                  className="flex w-full items-start gap-4 px-5 py-4 text-left transition-colors hover:bg-[#F3F0EA]/70 sm:px-7"
+                  className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-[#F3F0EA]/70 sm:gap-6 sm:px-7"
                 >
-                  <span className="mt-0.5 font-mono text-[10px] font-semibold text-brand">
+                  <span className="font-mono text-[10px] font-semibold text-brand">
                     {String(idx + 1).padStart(2, "0")}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                      <span className="min-w-0 text-[12px] font-semibold text-ink">
-                        {item.document_title || item.document_name}
-                        {item.heading ? ` · ${item.heading}` : ""}
-                      </span>
-                      <span className="font-mono text-[9px] tabular-nums text-ink">
-                        {similarity.toFixed(0)}% match
-                      </span>
+
+                  <span className="min-w-0">
+                    <span className="block text-[12.5px] font-semibold leading-snug text-ink">
+                      {item.document_title || item.document_name}
+                      {item.heading ? ` · ${item.heading}` : ""}
                     </span>
-                    <span className="mt-2 block h-[3px] max-w-[240px] overflow-hidden bg-[#E5E1D7]">
-                      <span className="block h-full bg-[#D92B2B]" style={{ width: `${similarity}%` }} />
-                    </span>
-                    <span className="mt-2 block font-mono text-[8.5px] uppercase tracking-[0.06em] text-muted">
+                    <span className="mt-1 block font-mono text-[8.5px] uppercase tracking-[0.06em] text-muted">
                       {item.source_attribution}
                     </span>
                   </span>
-                  <ChevronDown
-                    className={`mt-0.5 h-4 w-4 shrink-0 text-muted transition-transform ${isOpen ? "rotate-180 text-ink" : ""}`}
-                  />
+
+                  <span className="flex items-center gap-4">
+                    <span className="w-24 text-right">
+                      <span className="block font-mono text-[10px] font-semibold tabular-nums text-ink">
+                        {similarity.toFixed(0)}% match
+                      </span>
+                      <span className="mt-1.5 block h-[3px] overflow-hidden bg-[#E5E1D7]">
+                        <span className="block h-full bg-[#D92B2B]" style={{ width: `${similarity}%` }} />
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-muted transition-transform ${isOpen ? "rotate-180 text-ink" : ""}`}
+                    />
+                  </span>
                 </button>
 
                 <AnimatePresence initial={false}>

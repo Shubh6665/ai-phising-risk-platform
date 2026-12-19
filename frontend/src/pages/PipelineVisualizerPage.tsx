@@ -69,7 +69,7 @@ const STEPS: PipelineStep[] = [
     num: 2,
     icon: Layers,
     title: "Text Preprocessing & Feature Engineering",
-    subtitle: "19 handcrafted lexical, structural, and heuristic signal extractors",
+    subtitle: "10 handcrafted stateless text and URL numeric feature extractors",
     route: "src.features.feature_pipeline.extract_features()",
     file: "src/features/feature_pipeline.py",
     inputLabel: "Raw subject + body DataFrame",
@@ -77,22 +77,22 @@ const STEPS: PipelineStep[] = [
   "subject": Series[str]
   "body":    Series[str]
 }`,
-    outputLabel: "19-dimensional feature vector",
-    outputSchema: `DataFrame [1 × 19] {
-  "url_count", "has_ip_address_url",
-  "suspicious_tld_count", "at_symbol_count",
-  "subdomain_depth_max", "phishing_keyword_count",
-  "urgency_keyword_count", "excessive_cap_ratio",
-  ... (11 more)
+    outputLabel: "10-dimensional feature vector",
+    outputSchema: `DataFrame [1 × 10] {
+  "word_count", "average_word_length",
+  "uppercase_ratio", "exclamation_count",
+  "phishing_keyword_count", "url_count",
+  "https_url_count", "max_url_length",
+  "max_hostname_dot_count", "has_ip_address_url"
 }`,
     operations: [
-      "build_email_text() concatenates subject + body into normalized combined string.",
-      "extract_url_features() uses RFC 3986 regex to detect URL schemes and decompose URIs.",
-      "IP literal detection: regex matches /http:\\/\\/\\d{1,3}(\\.\\d{1,3}){3}/ pattern for raw IP hosts.",
-      "extract_text_features() tokenizes content and scores against curated phishing urgency lexicons.",
-      "Column order is validated against training-time feature schema to prevent distribution shift.",
+      "build_email_text() concatenates subject + '\\n\\n' + body into a normalized combined string.",
+      "extract_text_features() counts words, average word length, uppercase ratio, '!', and 5 phishing terms.",
+      "extract_url_features() uses offline regex + urlsplit + ipaddress.ip_address to detect HTTP(S) URLs and IP hosts.",
+      "Feature dtypes and column ordering follow FEATURE_NAMES to match the saved classical artifact contract.",
+      "Zero dataset-fitted transformers or external network lookups occur during feature extraction.",
     ],
-    spec: "RFC 3986 URI parsing · Regex tokenization · Lexical entropy ratios",
+    spec: "RFC 3986 urlsplit parsing · ipaddress IPv4/IPv6 check · 10 deterministic numeric features",
   },
   {
     id: "inference",
@@ -101,26 +101,26 @@ const STEPS: PipelineStep[] = [
     title: "Dual ML + Transformer Inference",
     subtitle: "Random Forest (tabular) ∥ Fine-tuned DistilBERT (contextual) — independent parallel paths",
     route: "RandomForest.predict_proba() ∥ sample_probabilities(DistilBERT)",
-    file: "src/models/ensemble.py · src/models/nlp_classifier.py",
+    file: "src/models/classifier.py · src/models/nlp_classifier.py",
     inputLabel: "Feature vector + tokenized sequence",
     inputSchema: `{
-  "tabular":      DataFrame (1, 19)
+  "tabular":      DataFrame (1, 10)
   "token_ids":    Tensor (batch=1, seq≤512)
   "attn_mask":    Tensor (batch=1, seq≤512)
 }`,
     outputLabel: "Independent phishing probabilities",
     outputSchema: `{
-  "ml_probability":  float ∈ [0, 1]  // RF weight 0.40
-  "nlp_probability": float ∈ [0, 1]  // BERT weight 0.60
+  "ml_probability":  float ∈ [0, 1]  // RF ensemble weight 0.40
+  "nlp_probability": float ∈ [0, 1]  // BERT ensemble weight 0.40
 }`,
     operations: [
-      "RandomForestClassifier (100 estimators) traverses decision trees over 19 tabular features.",
+      "RandomForestClassifier (200 trees, max_depth=12) evaluates the 10-column tabular feature matrix.",
       "DistilBERT tokenizer encodes text into WordPiece subwords with right-side truncation at 512 tokens.",
       "PyTorch evaluates 6 Transformer encoder blocks with multi-head self-attention (12 heads).",
-      "Classification head outputs logits; Softmax(dim=-1) yields P(benign) and P(phishing).",
+      "Classification head outputs logits; Softmax(dim=-1) yields P(legitimate) and P(phishing_spam).",
       "RF probability extracted from predict_proba()[:,1]; NLP from softmax output index [1].",
     ],
-    spec: "scikit-learn RandomForest · HuggingFace DistilBERT · PyTorch Softmax · WordPiece tokenization",
+    spec: "scikit-learn RandomForest (200 trees) · HuggingFace DistilBERT · PyTorch Softmax · WordPiece tokenization",
   },
   {
     id: "ensemble",
@@ -141,16 +141,16 @@ const STEPS: PipelineStep[] = [
     outputSchema: `RiskAssessment {
   "risk_score":     float ∈ [0, 100]
   "classification": "Low" | "Medium" | "High" | "Critical"
-  "rule_bonus":     float ≥ 0
+  "rule_bonus":     float ∈ [0, 20]
 }`,
     operations: [
-      "Weighted ensemble: score_base = 100 × (0.40 × ml_prob + 0.60 × nlp_prob).",
-      "Rule signal evaluation: has_ip_address_url → +10.0 bonus; urgency_language → +5.0 bonus.",
-      "Final risk_score = min(100, score_base + rule_bonus).",
-      "Tier classification: <40 → Low, 40–60 → Medium, 60–80 → High, ≥80 → Critical.",
-      "Divergence check: |ml_prob - nlp_prob| > 0.30 triggers uncertainty flag.",
+      "Weighted base score: base_score = (0.40 × ml_prob + 0.40 × nlp_prob) × 100.",
+      "Rule bonus (0.20 weight = 20 max pts split across 2 rules): has_suspicious_url → +10.0; urgency_language → +10.0.",
+      "Final risk_score = min(base_score + rule_bonus, 100.0) (application score, not calibrated probability).",
+      "Tier classification: <40 → Low, 40–59.9 → Medium, 60–79.9 → High, ≥80 → Critical.",
+      "Divergence check: |ml_prob - nlp_prob| > 0.30 triggers human escalation regardless of tier.",
     ],
-    spec: "Weighted linear combination · Deterministic rule bonus · Hard threshold classification",
+    spec: "0.40 ML + 0.40 NLP + 0.20 Rules linear combination · Hard threshold classification",
   },
   {
     id: "db",
@@ -193,32 +193,33 @@ const STEPS: PipelineStep[] = [
     inputLabel: "Combined email text + k",
     inputSchema: `{
   "query_text": str         // combined subject+body
-  "top_k":      int = 5    // from settings.RAG_TOP_K
+  "top_k":      int = 3     // from settings.RAG_TOP_K
 }`,
     outputLabel: "Retrieved evidence chunks",
     outputSchema: `List[{
-  "id":                str
-  "content":           str
-  "similarity":        float ∈ [0, 1]
-  "document_name":     str
-  "source_attribution": str  // MITRE / NIST ref
-  "is_mock":           bool
+  "id":                 str
+  "content":            str
+  "similarity":         float ∈ [0, 1]
+  "document_name":      str
+  "document_type":      "source_backed_guidance" | "mock"
+  "source_attribution": str  // MITRE / NIST / CISA / APWG
+  "is_mock":            bool
 }]`,
     operations: [
-      "SentenceTransformerEmbedder encodes query into 384-dim dense vector using all-MiniLM-L6-v2.",
-      "ChromaDB cosine similarity ANN search retrieves top-k chunks from indexed knowledge base.",
-      "Knowledge base: MITRE ATT&CK T1566, NIST SP 800-61 Rev.3, NIST SP 800-53 Rev.5, RFC 5321/5322.",
-      "Raw hits filtered; similarity clamped to [0.0, 1.0]; is_mock flag preserved for transparency.",
+      "SentenceTransformerEmbedder encodes query into 384-dim dense vector using all-MiniLM-L6-v2 (256-token max).",
+      "ChromaDB cosine similarity search retrieves top-3 chunks across 94 indexed chunks from 4 Markdown docs.",
+      "Knowledge base covers MITRE ATT&CK v20.0, OWASP, NIST SP 800-61 Rev. 3, NIST SP 800-177, CISA, and APWG.",
+      "Raw cosine distance is mapped to [0.0, 1.0] similarity; is_mock and document_type are preserved.",
       "On retrieval failure → evidence_status='unavailable'; if RAG_ENABLED=false → 'disabled'.",
     ],
-    spec: "all-MiniLM-L6-v2 (384-dim) · ChromaDB ANN · Cosine similarity · 4-document knowledge base",
+    spec: "all-MiniLM-L6-v2 (384-dim) · ChromaDB cosine space · 4-document, 94-chunk KB",
   },
   {
     id: "agent",
     num: 7,
     icon: Bot,
     title: "LangGraph Agent Investigation",
-    subtitle: "StateGraph workflow: URL decomposition → evidence analysis → escalation decision",
+    subtitle: "StateGraph workflow: validation → KB reuse → URL analysis → policy lookup → aggregation",
     route: "investigation_graph.invoke(agent_state)",
     file: "src/agent/graph.py · src/agent/tools/",
     inputLabel: "Agent initial state",
@@ -227,23 +228,24 @@ const STEPS: PipelineStep[] = [
   "ml_probability", "nlp_probability",
   "risk_score", "classification",
   "retrieved_evidence": List[EvidenceChunk],
+  "evidence_already_retrieved": bool,
   "rule_bonus", "analysis_id"
 }`,
     outputLabel: "Enriched agent state",
     outputSchema: `{
-  "url_analysis":        List[URLObservation]
-  "requires_escalation": bool
-  "escalation_reason":   str | None
+  "url_analysis":           List[URLObservation]
+  "requires_escalation":    bool
+  "escalation_reason":      str | None
   "structured_explanation": InvestigationExplanation
 }`,
     operations: [
-      "LangGraph StateGraph defines nodes: url_extractor → evidence_analyzer → escalation_checker → explainer.",
-      "url_extractor tool: RFC 3986 URL parsing, IP literal detection, subdomain depth, punycode, port anomalies.",
-      "evidence_analyzer node: correlates retrieved RAG chunks with detected URL patterns and ML signals.",
-      "escalation_checker: rule-based trigger (score ≥ 80 OR divergence > 0.30 OR IP literal) → bool + reason.",
-      "Conditional edges route to LLM explainer if enabled, else deterministic fallback generator.",
+      "LangGraph StateGraph executes: validate_input → retrieve_knowledge → analyze_urls → lookup_policy → aggregate_findings → generate_explanation.",
+      "retrieve_knowledge_node reuses pre-retrieved RAG chunks (status='reused') without duplicate vector queries.",
+      "analyze_urls_node inspects URLs offline: IP literals, '@' userinfo, xn-- Punycode, unusual ports, subdomain depth.",
+      "compute_deterministic_escalation triggers when risk_score ≥ 60.0 OR |ml_prob - nlp_prob| > 0.30.",
+      "Conditional routing skips explanation only on invalid input; recoverable tool errors proceed to explanation.",
     ],
-    spec: "LangGraph StateGraph · RFC 3986 URL parser · Deterministic tool nodes · Conditional edges",
+    spec: "LangGraph StateGraph · Offline URL parser · Deterministic escalation · Conditional edges",
   },
   {
     id: "llm",
@@ -251,13 +253,13 @@ const STEPS: PipelineStep[] = [
     icon: Zap,
     title: "LLM Explanation Generation",
     subtitle: "Grounded narrative from Gemini / Groq, with deterministic fallback generator",
-    route: "generate_explanation(agent_state, llm)",
-    file: "src/agent/llm.py · src/agent/graph.py",
-    inputLabel: "Enriched agent state + LLM provider",
+    route: "generate_investigation_explanation(state, llm)",
+    file: "src/agent/llm.py · src/agent/schemas.py",
+    inputLabel: "Minimized state + LLM provider",
     inputSchema: `{
-  "agent_state": AgentState  // with URL analysis
-  "primary_llm": Gemini | None
-  "fallback_llm": Groq | None
+  "minimized_prompt":  // no raw body, query tokens stripped
+  "primary_llm":       Gemini (gemini-3.8-flash) | None
+  "fallback_llm":      Groq (openai/gpt-oss-120b) | None
 }`,
     outputLabel: "Structured explanation",
     outputSchema: `InvestigationExplanation {
@@ -267,8 +269,9 @@ const STEPS: PipelineStep[] = [
   "recommended_actions": List[str]  // advisory only
   "limitations":         List[str]
   "evidence_references": List[str]
-  "provider_used":       "gemini" | "groq" | None
-  "generation_status":   "completed" | "fallback" | "degraded"
+  "provider_used":       "google" | "groq" | None
+  "model_name":          str | None
+  "generation_status":   "completed" | "fallback" | "degraded" | "disabled"
 }`,
     operations: [
       "Primary LLM (Gemini) invoked with grounding prompt referencing evidence, URLs, and risk score.",

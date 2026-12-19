@@ -41,8 +41,8 @@ export const ModelBreakdown: React.FC<ModelBreakdownProps> = ({
         <div className="grid grid-cols-3 gap-3">
           {[
             { label: "Random Forest", value: `${(mlProbability * 100).toFixed(1)}%`, sub: "Weight 0.40" },
-            { label: "DistilBERT",    value: `${(nlpProbability * 100).toFixed(1)}%`, sub: "Weight 0.60" },
-            { label: "Rule Bonus",    value: `+${ruleBonus.toFixed(1)}`, sub: "Deterministic" },
+            { label: "DistilBERT",    value: `${(nlpProbability * 100).toFixed(1)}%`, sub: "Weight 0.40" },
+            { label: "Rule Bonus",    value: `+${ruleBonus.toFixed(1)}`, sub: "Max +20.0 (0.20)" },
           ].map((s) => (
             <div key={s.label} className="p-3 rounded-lg bg-surface-raised border border-white/[0.05]">
               <p className="label mb-1.5">{s.label}</p>

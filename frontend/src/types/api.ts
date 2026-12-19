@@ -47,6 +47,7 @@ export interface InvestigationExplanation {
   limitations: string[];
   evidence_references: string[];
   provider_used?: string | null;
+  model_name?: string | null;
   generation_status: "completed" | "fallback" | "degraded" | "disabled" | "error";
 }
 

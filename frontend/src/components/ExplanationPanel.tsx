@@ -22,6 +22,8 @@ export const ExplanationPanel: React.FC<ExplanationPanelProps> = ({ explanation 
         ? "Groq"
         : "Deterministic";
 
+  const modelSuffix = explanation.model_name ? ` (${explanation.model_name})` : "";
+
   return (
     <div className="card animate-fade-up delay-200">
       <div className="card-header">
@@ -29,7 +31,9 @@ export const ExplanationPanel: React.FC<ExplanationPanelProps> = ({ explanation 
           <FileText className="w-4 h-4 text-zinc-500" />
           <p className="text-sm font-semibold text-zinc-100">Investigation Summary</p>
         </div>
-        <span className="label font-mono">{providerLabel} · {explanation.generation_status}</span>
+        <span className="label font-mono">
+          {providerLabel}{modelSuffix} · {explanation.generation_status}
+        </span>
       </div>
 
       <div className="p-5 space-y-5">
@@ -79,13 +83,20 @@ export const ExplanationPanel: React.FC<ExplanationPanelProps> = ({ explanation 
           </div>
         )}
 
-        {/* Limitations */}
-        {explanation.limitations.length > 0 && (
-          <div className="pt-4 border-t border-white/[0.05]">
-            <div className="flex items-start gap-2 text-xs text-zinc-600">
-              <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-              <p>{explanation.limitations.join(" ")}</p>
-            </div>
+        {/* Limitations & Evidence References */}
+        {(explanation.limitations.length > 0 || explanation.evidence_references.length > 0) && (
+          <div className="pt-4 border-t border-white/[0.05] space-y-2">
+            {explanation.evidence_references.length > 0 && (
+              <p className="text-[11px] font-mono text-zinc-500">
+                Citations: {explanation.evidence_references.join(", ")}
+              </p>
+            )}
+            {explanation.limitations.length > 0 && (
+              <div className="flex items-start gap-2 text-xs text-zinc-600">
+                <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                <p>{explanation.limitations.join(" ")}</p>
+              </div>
+            )}
           </div>
         )}
       </div>

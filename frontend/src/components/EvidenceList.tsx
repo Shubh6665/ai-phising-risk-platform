@@ -60,7 +60,12 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidence, status }) 
               </button>
 
               {isOpen && (
-                <div className="px-5 pb-4 pt-3 bg-surface-raised border-t border-white/[0.04]">
+                <div className="px-5 pb-4 pt-3 bg-surface-raised border-t border-white/[0.04] space-y-2">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-zinc-500">
+                    <span>file: {item.document_name}</span>
+                    <span>type: {item.document_type}</span>
+                    <span>{item.is_mock ? "Fictional Mock Policy" : "Source-Backed Guidance"}</span>
+                  </div>
                   <p className="text-xs font-mono text-zinc-400 leading-relaxed whitespace-pre-wrap">
                     {item.content}
                   </p>

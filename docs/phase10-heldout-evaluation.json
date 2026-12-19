@@ -1,0 +1,150 @@
+{
+  "evaluation_scope": "Phase 10 one-time held-out test evaluation (Phase 2 seed-42 splits.test)",
+  "test_evaluated": true,
+  "test_rows": 12338,
+  "test_label_counts": {
+    "0_legitimate": 5938,
+    "1_phishing_spam": 6400
+  },
+  "split_seed": 42,
+  "device": "mps",
+  "batch_size": 16,
+  "classical_rf_parity_with_phase3_report": true,
+  "model_inputs": {
+    "classical_rf": "model_artifacts/ml/classical_model.joblib",
+    "distilbert_repository": "shubhsingh0700/phishing-risk-distilbert",
+    "distilbert_revision": "0fa035f65ea98c94a33f24778c210695636efddd",
+    "max_length": 512,
+    "truncation_side": "right"
+  },
+  "ensemble_formula": "(ml_probability * 0.4 + nlp_probability * 0.4) * 100 + rule_bonus; capped at 100",
+  "thresholds": {
+    "Low": "< 40",
+    "Medium": ">= 40",
+    "High": ">= 60",
+    "Critical": ">= 80"
+  },
+  "metrics": {
+    "classical_rf": {
+      "confusion_matrix": [
+        [
+          5392,
+          546
+        ],
+        [
+          1090,
+          5310
+        ]
+      ],
+      "accuracy": 0.8674015237477711,
+      "precision": 0.9067622950819673,
+      "recall": 0.8296875,
+      "f1": 0.866514360313316,
+      "roc_auc": 0.9416939494568879,
+      "false_positive_rate": 0.0919501515661839,
+      "false_negative_rate": 0.1703125,
+      "class_wise": {
+        "0_legitimate": {
+          "precision": 0.8318420240666461,
+          "recall": 0.9080498484338161,
+          "f1-score": 0.8682769726247987,
+          "support": 5938.0
+        },
+        "1_phishing_spam": {
+          "precision": 0.9067622950819673,
+          "recall": 0.8296875,
+          "f1-score": 0.866514360313316,
+          "support": 6400.0
+        }
+      }
+    },
+    "distilbert": {
+      "confusion_matrix": [
+        [
+          5897,
+          41
+        ],
+        [
+          35,
+          6365
+        ]
+      ],
+      "accuracy": 0.9938401685848598,
+      "precision": 0.9935997502341555,
+      "recall": 0.99453125,
+      "f1": 0.9940652818991098,
+      "roc_auc": 0.9997290359759178,
+      "false_positive_rate": 0.00690468171101381,
+      "false_negative_rate": 0.00546875,
+      "class_wise": {
+        "0_legitimate": {
+          "precision": 0.99409979770735,
+          "recall": 0.9930953182889862,
+          "f1-score": 0.9935973041280539,
+          "support": 5938.0
+        },
+        "1_phishing_spam": {
+          "precision": 0.9935997502341555,
+          "recall": 0.99453125,
+          "f1-score": 0.9940652818991098,
+          "support": 6400.0
+        }
+      }
+    },
+    "phase5_ensemble": {
+      "confusion_matrix": [
+        [
+          5847,
+          91
+        ],
+        [
+          35,
+          6365
+        ]
+      ],
+      "accuracy": 0.9897876479170044,
+      "precision": 0.98590458488228,
+      "recall": 0.99453125,
+      "f1": 0.9901991288114499,
+      "roc_auc": 0.9980142987958909,
+      "false_positive_rate": 0.01532502526103065,
+      "false_negative_rate": 0.00546875,
+      "class_wise": {
+        "0_legitimate": {
+          "precision": 0.9940496429785787,
+          "recall": 0.9846749747389694,
+          "f1-score": 0.9893401015228427,
+          "support": 5938.0
+        },
+        "1_phishing_spam": {
+          "precision": 0.98590458488228,
+          "recall": 0.99453125,
+          "f1-score": 0.9901991288114499,
+          "support": 6400.0
+        }
+      }
+    }
+  },
+  "ensemble_category_distribution": {
+    "Low": 5882,
+    "Medium": 1051,
+    "High": 4143,
+    "Critical": 1262
+  },
+  "ensemble_risk_score_stats": {
+    "min": 0.23089613899751432,
+    "max": 98.26672396862661,
+    "mean": 43.38160044963037
+  },
+  "timings_seconds": {
+    "data_load_clean_split": 9.2815,
+    "feature_extraction_12338_rows": 1.7293,
+    "classical_rf_inference": 0.256,
+    "distilbert": {
+      "model_load_seconds": 1.4766,
+      "inference_seconds": 362.3216,
+      "rows_per_second": 34.05
+    },
+    "ensemble_rule_aggregation": 1.7122
+  }
+}

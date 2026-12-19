@@ -46,6 +46,8 @@ describe("EvidenceList Component", () => {
     fireEvent.click(firstBtn!);
 
     expect(screen.getByText(/Adversaries replicate enterprise login portals/i)).toBeInTheDocument();
+    expect(screen.getByText(/Source-Backed Guidance/i)).toBeInTheDocument();
+    expect(screen.getByText(/source_backed_guidance/i)).toBeInTheDocument();
   });
 
   it("renders status message when knowledge base returned empty results", () => {

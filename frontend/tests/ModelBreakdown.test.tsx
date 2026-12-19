@@ -17,6 +17,7 @@ describe("ModelBreakdown Component", () => {
     expect(screen.getByText("+10.0")).toBeInTheDocument();
     expect(screen.getAllByText(/Random Forest/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/DistilBERT/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Weight 0\.40/i)).toHaveLength(2);
   });
 
   it("highlights significant model divergence when probability delta > 0.30", () => {

@@ -17,6 +17,7 @@ const LLM_EXPLANATION: InvestigationExplanation = {
   limitations: ["Static lexical analysis only; dynamic sandbox detonation was not performed"],
   evidence_references: ["attack_patterns_001_abc"],
   provider_used: "google",
+  model_name: "gemini-3.8-flash",
   generation_status: "completed",
 };
 
@@ -36,7 +37,9 @@ describe("ExplanationPanel Component", () => {
     render(<ExplanationPanel explanation={LLM_EXPLANATION} />);
 
     expect(screen.getByText(/Gemini/i)).toBeInTheDocument();
+    expect(screen.getByText(/gemini-3\.8-flash/i)).toBeInTheDocument();
     expect(screen.getByText(/completed/i)).toBeInTheDocument();
+    expect(screen.getByText(/Citations: attack_patterns_001_abc/i)).toBeInTheDocument();
     expect(screen.getByText(/Email triage detected an urgent credential harvesting/i)).toBeInTheDocument();
     expect(screen.getByText(/Observed direct IP literal 192\.168\.1\.100/i)).toBeInTheDocument();
     expect(screen.getByText(/Immediate perimeter blocklist enforcement/i)).toBeInTheDocument();

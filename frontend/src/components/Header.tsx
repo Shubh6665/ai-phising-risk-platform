@@ -1,91 +1,117 @@
-import React, { useState, useEffect } from "react";
-import { NavLink, Link } from "react-router-dom";
+import React, { useState } from "react";
+import { NavLink } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 
 const NAV = [
-  { to: "/", label: "Analysis", end: true },
-  { to: "/pipeline", label: "Architecture", end: false },
+  { to: "/", num: "01", label: "Triage Workspace", legacy: "[01] TRIAGE WORKSPACE", end: true },
+  { to: "/pipeline", num: "02", label: "Pipeline", legacy: "[02] PIPELINE ARCHITECTURE", end: false },
+  { to: "/chronicle", num: "03", label: "Build Chronicle", legacy: "[03] ENGINEERING CHRONICLE", end: false },
 ] as const;
 
 export const Header: React.FC = () => {
-  const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 12);
-    window.addEventListener("scroll", fn, { passive: true });
-    return () => window.removeEventListener("scroll", fn);
-  }, []);
-
   return (
-    <header
-      className={`sticky top-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? "bg-bg/80 backdrop-blur-xl border-b border-white/[0.06]"
-          : "bg-transparent"
-      }`}
-    >
-      <div className="max-w-6xl mx-auto px-5 h-14 flex items-center justify-between">
-        {/* Logo */}
-        <Link to="/" className="flex items-center gap-2 group">
-          <div className="w-6 h-6 rounded-md bg-zinc-800 border border-white/10 flex items-center justify-center">
-            <span className="text-xs font-bold text-zinc-200">P</span>
-          </div>
-          <span className="font-semibold text-sm text-zinc-100 tracking-tight">
-            AI Phishing Risk &amp; Triage Platform
+    <header className="sticky top-0 z-50 border-b border-[#111110] bg-[#F3F0EA]/95 backdrop-blur-md">
+      <div className="mx-auto flex h-[62px] max-w-[1440px] items-stretch justify-between px-4 sm:px-6 lg:px-8">
+        <NavLink
+          to="/"
+          aria-label="PhishGuard — Triage Workspace"
+          className="flex min-w-0 items-center gap-3.5 text-ink no-underline"
+        >
+          <span className="grid h-8 w-8 shrink-0 place-items-center border border-[#111110] bg-[#FAF8F4]">
+            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" aria-hidden="true">
+              <path d="M10 2.2 17 5v4.6c0 4-2.7 7-7 8.4-4.3-1.4-7-4.4-7-8.4V5l7-2.8Z" stroke="#111110" strokeWidth="1.4" />
+              <circle cx="10" cy="9.6" r="2.1" fill="#D92B2B" />
+            </svg>
           </span>
-        </Link>
+          <span className="flex min-w-0 items-baseline gap-2.5">
+            <span className="font-serif text-[23px] leading-none tracking-[-0.02em] text-ink">PhishGuard</span>
+            <span className="hidden font-mono text-[9px] uppercase tracking-[0.16em] text-muted sm:inline">
+              · Forensic Instrument
+            </span>
+          </span>
+        </NavLink>
 
-        {/* Desktop nav */}
-        <nav className="hidden md:flex items-center gap-1" aria-label="Main Navigation">
-          {NAV.map(({ to, label, end }) => (
+        <nav className="hidden items-stretch gap-8 lg:flex" aria-label="Main Navigation">
+          {NAV.map(({ to, num, label, legacy, end }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
-              className={({ isActive }) =>
-                `px-3.5 py-1.5 text-sm rounded-md font-medium transition-colors ${
-                  isActive
-                    ? "text-zinc-100 bg-white/[0.08]"
-                    : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]"
-                }`
-              }
+              aria-label={legacy}
+              className="relative flex items-center gap-2 px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted transition-colors hover:text-ink"
             >
-              {label}
+              {({ isActive }) => (
+                <>
+                  <span className={`font-mono text-[9px] ${isActive ? "text-brand" : "text-muted/70"}`}>{num}</span>
+                  <span className={isActive ? "text-ink" : ""}>{label}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="active-route-rule"
+                      className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-[#D92B2B]"
+                      transition={{ type: "spring", stiffness: 460, damping: 38 }}
+                    />
+                  )}
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
 
-        {/* Mobile toggle */}
+        <div className="hidden items-center border-l border-[#D4CFC3] pl-5 font-mono text-[9px] uppercase tracking-[0.12em] text-muted lg:flex">
+          <span className="mr-2.5 inline-flex items-center gap-1.5 text-[#176A47]">
+            <span className="h-1.5 w-1.5 bg-[#176A47]" />
+            ONLINE
+          </span>
+          <span className="text-[#D4CFC3]">|</span>
+          <span className="ml-2.5 text-ink">RF + DistilBERT · 94 Chunks</span>
+        </div>
+
         <button
-          className="md:hidden text-zinc-500 hover:text-zinc-200 transition-colors p-1"
-          onClick={() => setOpen(!open)}
+          className="my-auto grid h-9 w-9 place-items-center border border-[#111110] bg-[#FAF8F4] text-ink lg:hidden"
+          onClick={() => setOpen((value) => !value)}
           aria-label="Toggle menu"
+          aria-expanded={open}
         >
-          {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
         </button>
       </div>
 
-      {/* Mobile menu */}
-      {open && (
-        <div className="md:hidden border-t border-white/[0.06] bg-bg/95 backdrop-blur-xl px-5 pb-4 pt-2">
-          {NAV.map(({ to, label, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onClick={() => setOpen(false)}
-              className={({ isActive }) =>
-                `block py-2.5 text-sm font-medium border-b border-white/[0.05] last:border-0 ${
-                  isActive ? "text-zinc-100" : "text-zinc-500"
-                }`
-              }
-            >
-              {label}
-            </NavLink>
-          ))}
-        </div>
-      )}
+      <AnimatePresence>
+        {open && (
+          <motion.nav
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16 }}
+            className="border-t border-[#111110] bg-[#FAF8F4] px-4 py-3 lg:hidden"
+            aria-label="Mobile navigation"
+          >
+            {NAV.map(({ to, num, label, legacy, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                aria-label={legacy}
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center justify-between border-b border-[#D4CFC3] py-3 text-xs font-semibold uppercase tracking-[0.12em] last:border-b-0 ${
+                    isActive ? "text-brand" : "text-secondary hover:text-ink"
+                  }`
+                }
+              >
+                <span>{label}</span>
+                <span className="font-mono text-[10px]">{num}</span>
+              </NavLink>
+            ))}
+            <div className="pt-3 font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
+              ENGINE ONLINE · RF + DISTILBERT · 94 RAG CHUNKS
+            </div>
+          </motion.nav>
+        )}
+      </AnimatePresence>
     </header>
   );
 };

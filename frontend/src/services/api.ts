@@ -1,7 +1,7 @@
 import { AnalyzeRequest, AnalyzeResponse, ErrorResponse } from "../types/api";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
-const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 90_000;
 
 export class ApiError extends Error {
   status: number;
@@ -19,7 +19,7 @@ export class ApiError extends Error {
  * Submit an email for analysis to the FastAPI backend.
  *
  * @param payload - Subject and body text to analyze
- * @param timeoutMs - Request timeout in milliseconds (default 60s)
+ * @param timeoutMs - Request timeout in milliseconds (default 90s; allows both configured LLM attempts to time out)
  * @returns Parsed AnalyzeResponse
  */
 export async function analyzeEmail(

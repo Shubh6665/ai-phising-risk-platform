@@ -1,15 +1,14 @@
 import React from "react";
 
-/** Pure CSS subtle background — no animations, no neon, no grid */
 export const AnimatedBackground: React.FC = () => (
-  <div className="fixed inset-0 -z-10 pointer-events-none" aria-hidden="true">
-    <div className="absolute inset-0 bg-bg" />
-    {/* Very subtle radial gradient to give depth without distracting */}
+  <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden="true">
     <div
       className="absolute inset-0"
       style={{
-        background:
-          "radial-gradient(ellipse 80% 50% at 50% -20%, rgba(255,255,255,0.03) 0%, transparent 100%)",
+        backgroundColor: "#F3F0EA",
+        backgroundImage:
+          "linear-gradient(to right, rgba(17,17,16,0.028) 1px, transparent 1px), radial-gradient(ellipse 80% 45% at 50% 0%, rgba(255,255,255,0.65), transparent 72%)",
+        backgroundSize: "96px 100%, 100% 100%",
       }}
     />
   </div>

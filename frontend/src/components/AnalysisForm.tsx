@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Send, RotateCcw, Loader2 } from "lucide-react";
+import { ArrowRight, RotateCcw } from "lucide-react";
 import { AnalyzeRequest } from "../types/api";
 
 interface AnalysisFormProps {
@@ -19,27 +19,19 @@ const LEGITIMATE_SAMPLE: AnalyzeRequest = {
   text: "Hi Team,\n\nAttached is the agenda for our upcoming quarterly engineering all-hands scheduled for Thursday at 2:00 PM EST. We will review our Phase 8 architecture achievements, infrastructure milestones, and the Phase 9 roadmap.\n\nPlease review the preliminary slides before the session:\nhttps://docs.corp.internal/teams/engineering/q3-slides\n\nBest regards,\nEngineering Management",
 };
 
-export const AnalysisForm: React.FC<AnalysisFormProps> = ({
-  onSubmit,
-  isLoading,
-  onReset,
-  hasResult,
-}) => {
+export const AnalysisForm: React.FC<AnalysisFormProps> = ({ onSubmit, isLoading, onReset, hasResult }) => {
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (!text.trim()) {
       setValidationError("Email body text cannot be empty or whitespace only.");
       return;
     }
     setValidationError(null);
-    await onSubmit({
-      subject: subject.trim() ? subject.trim() : undefined,
-      text: text.trim(),
-    });
+    await onSubmit({ subject: subject.trim() ? subject.trim() : undefined, text: text.trim() });
   };
 
   const loadSample = (sample: AnalyzeRequest) => {
@@ -56,111 +48,136 @@ export const AnalysisForm: React.FC<AnalysisFormProps> = ({
   };
 
   return (
-    <div className="card">
-      {/* Card header */}
-      <div className="card-header">
+    <section className="flex h-full flex-col bg-[#FAF8F4]" aria-label="Specimen intake form">
+      <header className="flex items-start justify-between gap-4 border-b border-[#D4CFC3] px-5 py-5 sm:px-7">
         <div>
-          <p className="text-sm font-semibold text-zinc-100">Analyze Suspicious Email</p>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Paste raw email content for multi-model risk inference.
+          <p className="label">01 · Specimen Intake</p>
+          <h2 className="mt-2 font-serif text-[31px] leading-[0.98] tracking-[-0.02em] text-ink">
+            Inspect a <span className="italic">message.</span>
+          </h2>
+          <p className="mt-2 max-w-sm text-[12px] leading-5 text-secondary">
+            Paste subject headers and raw body copy to dispatch through the deterministic triage pipeline.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => loadSample(PHISHING_SAMPLE)}
-            disabled={isLoading}
-            className="text-xs px-3 py-1.5 rounded-md border border-white/[0.07] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] transition-colors disabled:opacity-40"
-          >
-            Phishing sample
-          </button>
-          <button
-            type="button"
-            onClick={() => loadSample(LEGITIMATE_SAMPLE)}
-            disabled={isLoading}
-            className="text-xs px-3 py-1.5 rounded-md border border-white/[0.07] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] transition-colors disabled:opacity-40"
-          >
-            Legitimate sample
-          </button>
-        </div>
-      </div>
+        <span className="shrink-0 border border-[#D4CFC3] bg-[#F3F0EA] px-2.5 py-1 font-mono text-[8px] uppercase tracking-[0.12em] text-secondary">
+          In-Memory Only
+        </span>
+      </header>
 
-      {/* Form body */}
-      <form onSubmit={handleSubmit} className="p-5 space-y-4">
+      <form onSubmit={handleSubmit} className="flex flex-1 flex-col p-5 sm:p-7">
         <div>
-          <label htmlFor="email-subject" className="label block mb-1.5">
-            Subject <span className="normal-case font-normal text-zinc-600">(optional)</span>
-          </label>
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <label className="label" htmlFor="email-subject">
+              Subject <span className="font-normal lowercase tracking-normal text-muted">· optional</span>
+            </label>
+            {(subject || text || hasResult) && !isLoading && (
+              <button type="button" onClick={handleClear} className="btn-ghost" aria-label="Clear">
+                <RotateCcw className="h-3 w-3" /> Reset
+              </button>
+            )}
+          </div>
           <input
             id="email-subject"
             type="text"
             value={subject}
-            onChange={(e) => setSubject(e.target.value)}
+            onChange={(event) => setSubject(event.target.value)}
             disabled={isLoading}
-            placeholder="Email subject line..."
+            placeholder="e.g. Urgent security notice"
             className="input"
           />
         </div>
 
-        <div>
-          <label htmlFor="email-body-content" className="label block mb-1.5">
-            Email Body Content
-          </label>
+        <div className="mt-5 flex flex-1 flex-col">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <label htmlFor="email-body-content" className="label">
+              Message Payload
+            </label>
+            <span className="telemetry text-[10px] tabular-nums text-muted">
+              {text.length.toLocaleString()} chars
+            </span>
+          </div>
           <textarea
             id="email-body-content"
+            aria-label="Email Body Content"
             value={text}
-            onChange={(e) => {
-              setText(e.target.value);
+            onChange={(event) => {
+              setText(event.target.value);
               if (validationError) setValidationError(null);
             }}
             disabled={isLoading}
-            placeholder="Paste the complete email body here..."
-            rows={8}
-            className="input resize-y min-h-[120px] font-mono text-xs leading-relaxed"
+            placeholder="Paste complete email body here…"
+            rows={9}
+            className="input min-h-[215px] flex-1 resize-y font-mono text-[11.5px] leading-relaxed"
           />
-          <div className="mt-1.5 h-4">
+          <div className="mt-2 flex min-h-4 items-center justify-between gap-3">
             {validationError ? (
-              <span className="text-xs text-red-400">{validationError}</span>
+              <span className="font-mono text-[10px] font-medium text-threat-critical" role="alert">
+                {validationError}
+              </span>
             ) : (
-              <span className="text-xs text-zinc-600">{text.length.toLocaleString()} chars</span>
+              <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-muted">
+                Zero browser retention
+              </span>
             )}
+            <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-muted">
+              SHA-256 Digest Only
+            </span>
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center gap-2 pt-1">
+        <div className="mt-5 grid grid-cols-2 border border-[#D4CFC3] divide-x divide-[#D4CFC3]">
           <button
-            type="submit"
+            type="button"
+            onClick={() => loadSample(PHISHING_SAMPLE)}
             disabled={isLoading}
-            className="btn-primary"
-            aria-label={isLoading ? "Analyzing Signals" : "Analyze Email"}
+            aria-label="Phishing sample"
+            className="group flex flex-col justify-between gap-1 bg-[#F3F0EA]/60 px-3.5 py-3 text-left transition-colors hover:bg-[#D92B2B]/[0.07]"
           >
-            {isLoading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Analyzing…
-              </>
-            ) : (
-              <>
-                <Send className="w-3.5 h-3.5" />
-                Analyze Email
-              </>
-            )}
+            <span className="flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.12em] text-threat-critical">
+              <span>Specimen 01</span>
+              <span className="opacity-70 transition-opacity group-hover:opacity-100">[LOAD]</span>
+            </span>
+            <span className="text-[11px] font-semibold text-ink">Phishing attack</span>
           </button>
 
-          {(subject || text || hasResult) && !isLoading && (
-            <button
-              type="button"
-              onClick={handleClear}
-              className="btn-ghost"
-              aria-label="Clear"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Clear
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => loadSample(LEGITIMATE_SAMPLE)}
+            disabled={isLoading}
+            aria-label="Legitimate sample"
+            className="group flex flex-col justify-between gap-1 bg-[#F3F0EA]/60 px-3.5 py-3 text-left transition-colors hover:bg-[#176A47]/[0.07]"
+          >
+            <span className="flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.12em] text-threat-low">
+              <span>Specimen 02</span>
+              <span className="opacity-70 transition-opacity group-hover:opacity-100">[LOAD]</span>
+            </span>
+            <span className="text-[11px] font-semibold text-ink">Legitimate memo</span>
+          </button>
         </div>
+
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="btn-primary mt-4"
+          aria-label={isLoading ? "Analyzing Signals" : "Analyze Email"}
+        >
+          {isLoading ? (
+            <>
+              <span className="scan-line" aria-hidden="true" />
+              <span className="relative">Analysis in progress…</span>
+            </>
+          ) : (
+            <>
+              <span>Run Forensic Analysis</span>
+              <ArrowRight className="h-4 w-4" />
+            </>
+          )}
+        </button>
+
+        <p className="mt-3 text-center font-mono text-[9px] tracking-[0.04em] text-muted">
+          Authorized inspection only · Raw text never persists to disk or DB
+        </p>
       </form>
-    </div>
+    </section>
   );
 };

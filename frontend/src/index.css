@@ -1,147 +1,206 @@
-/* ── Google Fonts import via CSS for reliability ── */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ── Lenis smooth scroll ── */
 html.lenis,
 html.lenis body {
   height: auto;
 }
+
 .lenis.lenis-smooth {
   scroll-behavior: auto !important;
 }
+
 .lenis.lenis-stopped {
   overflow: hidden;
 }
 
-/* ── Base ── */
 @layer base {
   :root {
-    --color-bg: #0c0c0d;
-    --color-surface: #111113;
-    --color-surface-raised: #161618;
-    --color-border: rgba(255,255,255,0.07);
-    --color-text: #e4e4e7;
-    --color-muted: #71717a;
+    color-scheme: light;
+    --canvas: #F3F0EA;
+    --surface: #FAF8F4;
+    --surface-hover: #EFECE4;
+    --inset: #EAE6DC;
+    --text: #111110;
+    --secondary: #43413B;
+    --muted: #76726A;
+    --hairline: #D4CFC3;
+    --low: #176A47;
+    --medium: #A66008;
+    --high: #C94912;
+    --critical: #D92B2B;
+    --brand: #D92B2B;
   }
 
-  * {
+  *,
+  *::before,
+  *::after {
     box-sizing: border-box;
   }
 
   html {
     @apply scroll-smooth;
+    background: var(--canvas);
+    scroll-padding-top: 4.75rem;
   }
 
   body {
-    background-color: var(--color-bg);
-    color: var(--color-text);
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    @apply antialiased;
+    min-width: 320px;
+    margin: 0;
+    background-color: var(--canvas);
+    color: var(--text);
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    @apply antialiased;
+  }
+
+  button,
+  input,
+  textarea {
+    font: inherit;
+  }
+
+  button,
+  a,
+  input,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #111110;
+    outline-offset: 2px;
   }
 
   ::selection {
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    background: rgba(217, 43, 43, 0.16);
+    color: #111110;
   }
 
   ::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 999px;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.18);
+    width: 6px;
+    height: 6px;
   }
 
-  pre, code {
-    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  ::-webkit-scrollbar-track {
+    background: #EAE6DC;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #BDB7AA;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #8E887C;
+  }
+
+  pre,
+  code,
+  .telemetry {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.035em;
   }
 }
 
-/* ── Component layer ── */
 @layer components {
-  /* Glass card */
-  .card {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
-    overflow: hidden;
-  }
-
-  .card-header {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--color-border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  /* Label-style uppercase text */
   .label {
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
     font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.14em;
+    line-height: 1.4;
     text-transform: uppercase;
-    color: var(--color-muted);
   }
 
-  /* Primary button */
+  .hairline-panel {
+    border: 1px solid var(--hairline);
+    background: var(--surface);
+  }
+
+  .bento-card {
+    border: 1px solid var(--hairline);
+    border-radius: 2px;
+    background: var(--surface);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  }
+
   .btn-primary {
-    @apply inline-flex items-center gap-2 px-5 py-2.5 bg-white text-zinc-950 text-sm font-semibold rounded-lg;
-    @apply hover:bg-zinc-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed;
+    @apply relative inline-flex min-h-12 w-full items-center justify-center gap-2.5 overflow-hidden rounded-[2px] border border-[#111110] px-5 py-3 text-[13px] font-semibold uppercase tracking-[0.1em] text-[#FAF8F4] transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-55;
+    background: #111110;
   }
 
-  /* Ghost button */
+  .btn-primary:hover:not(:disabled) {
+    border-color: #D92B2B;
+    background: #D92B2B;
+  }
+
   .btn-ghost {
-    @apply inline-flex items-center gap-1.5 px-4 py-2 text-sm text-zinc-500 hover:text-zinc-200 transition-colors;
+    @apply inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-secondary transition-colors hover:text-brand disabled:opacity-40;
   }
 
-  /* Input */
   .input {
-    @apply w-full bg-zinc-900/50 border border-white/[0.07] rounded-lg px-4 py-2.5;
-    @apply text-sm text-zinc-200 placeholder:text-zinc-600;
-    @apply focus:outline-none focus:ring-1 focus:ring-white/20 focus:border-white/20;
-    @apply transition-all disabled:opacity-40;
+    @apply w-full rounded-[2px] border px-3.5 py-3 text-sm text-ink placeholder:text-muted focus:outline-none disabled:opacity-50;
+    border-color: #C9C3B6;
+    background: #F4F1EA;
+    transition: border-color 160ms ease, background-color 160ms ease;
+  }
+
+  .input:focus {
+    border-color: #111110;
+    background: #FFFFFF;
+  }
+
+  .dossier-cell {
+    @apply border-b border-hairline px-5 py-5 md:border-b-0 md:border-r;
+  }
+
+  .reveal-up {
+    animation: revealUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .scan-line {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 34%;
+    background: linear-gradient(90deg, transparent, rgba(217, 43, 43, 0.55), transparent);
+    animation: scanLine 1.2s ease-in-out infinite;
+  }
+
+  .editorial-rule {
+    height: 1px;
+    background: linear-gradient(90deg, var(--text), var(--hairline) 55%, transparent);
   }
 }
 
-/* ── Utilities ── */
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
+@keyframes revealUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
-  /* Fade-in-up animation for result cards */
-  .animate-fade-up {
-    animation: fadeUp 0.45s ease-out forwards;
-  }
+@keyframes scanLine {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(420%); }
+}
 
-  @keyframes fadeUp {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
-
-  /* Stagger utility classes */
-  .delay-50  { animation-delay: 50ms; }
-  .delay-100 { animation-delay: 100ms; }
-  .delay-150 { animation-delay: 150ms; }
-  .delay-200 { animation-delay: 200ms; }
-  .delay-300 { animation-delay: 300ms; }
 }

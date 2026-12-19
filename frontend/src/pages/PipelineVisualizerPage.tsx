@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
-  ArrowDown,
+
   ChevronRight,
   Code2,
   FileJson,
@@ -69,7 +69,7 @@ const STEPS: PipelineStep[] = [
     num: 2,
     icon: Layers,
     title: "Text Preprocessing & Feature Engineering",
-    subtitle: "10 handcrafted stateless text and URL numeric feature extractors",
+    subtitle: "10 numeric features — 5 text + 5 URL · DataFrame (1, 10)",
     route: "src.features.feature_pipeline.extract_features()",
     file: "src/features/feature_pipeline.py",
     inputLabel: "Raw subject + body DataFrame",
@@ -77,8 +77,8 @@ const STEPS: PipelineStep[] = [
   "subject": Series[str]
   "body":    Series[str]
 }`,
-    outputLabel: "10-dimensional feature vector",
-    outputSchema: `DataFrame [1 × 10] {
+    outputLabel: "10-dimensional numeric feature vector",
+    outputSchema: `DataFrame (1, 10) {
   "word_count", "average_word_length",
   "uppercase_ratio", "exclamation_count",
   "phishing_keyword_count", "url_count",
@@ -144,11 +144,11 @@ const STEPS: PipelineStep[] = [
   "rule_bonus":     float ∈ [0, 20]
 }`,
     operations: [
-      "Weighted base score: base_score = (0.40 × ml_prob + 0.40 × nlp_prob) × 100.",
-      "Rule bonus (0.20 weight = 20 max pts split across 2 rules): has_suspicious_url → +10.0; urgency_language → +10.0.",
+      "base_score = (0.40 * ml_prob + 0.40 * nlp_prob) * 100.",
+      "rule_bonus adds +10.0 pts each for has_suspicious_url and urgency_language (maximum 20.0).",
       "Final risk_score = min(base_score + rule_bonus, 100.0) (application score, not calibrated probability).",
       "Tier classification: <40 → Low, 40–59.9 → Medium, 60–79.9 → High, ≥80 → Critical.",
-      "Divergence check: |ml_prob - nlp_prob| > 0.30 triggers human escalation regardless of tier.",
+      "Escalation triggers when risk_score >= 60.0 OR abs(ml_probability - nlp_probability) > 0.30.",
     ],
     spec: "0.40 ML + 0.40 NLP + 0.20 Rules linear combination · Hard threshold classification",
   },
@@ -207,7 +207,7 @@ const STEPS: PipelineStep[] = [
 }]`,
     operations: [
       "SentenceTransformerEmbedder encodes query into 384-dim dense vector using all-MiniLM-L6-v2 (256-token max).",
-      "ChromaDB cosine similarity search retrieves top-3 chunks across 94 indexed chunks from 4 Markdown docs.",
+      "RAG_TOP_K = 3: ChromaDB cosine similarity search retrieves 3 chunks across 94 indexed chunks.",
       "Knowledge base covers MITRE ATT&CK v20.0, OWASP, NIST SP 800-61 Rev. 3, NIST SP 800-177, CISA, and APWG.",
       "Raw cosine distance is mapped to [0.0, 1.0] similarity; is_mock and document_type are preserved.",
       "On retrieval failure → evidence_status='unavailable'; if RAG_ENABLED=false → 'disabled'.",
@@ -242,7 +242,7 @@ const STEPS: PipelineStep[] = [
       "LangGraph StateGraph executes: validate_input → retrieve_knowledge → analyze_urls → lookup_policy → aggregate_findings → generate_explanation.",
       "retrieve_knowledge_node reuses pre-retrieved RAG chunks (status='reused') without duplicate vector queries.",
       "analyze_urls_node inspects URLs offline: IP literals, '@' userinfo, xn-- Punycode, unusual ports, subdomain depth.",
-      "compute_deterministic_escalation triggers when risk_score ≥ 60.0 OR |ml_prob - nlp_prob| > 0.30.",
+      "compute_deterministic_escalation triggers when risk_score >= 60.0 OR abs(ml_probability - nlp_probability) > 0.30.",
       "Conditional routing skips explanation only on invalid input; recoverable tool errors proceed to explanation.",
     ],
     spec: "LangGraph StateGraph · Offline URL parser · Deterministic escalation · Conditional edges",
@@ -318,55 +318,52 @@ const STEPS: PipelineStep[] = [
   },
 ];
 
-/* ─── Component: Step pill ──────────────────────────── */
+/* ─── Component: Step item ──────────────────────────── */
 const StepPill: React.FC<{
   step: PipelineStep;
   isActive: boolean;
   onClick: () => void;
-}> = ({ step, isActive, onClick }) => {
-  const Icon = step.icon;
-  return (
-    <button
-      onClick={onClick}
-      className={`w-full text-left flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-150 group ${
-        isActive
-          ? "bg-white/[0.08] text-zinc-100"
-          : "text-zinc-500 hover:text-zinc-300 hover:bg-white/[0.03]"
+}> = ({ step, isActive, onClick }) => (
+  <button
+    onClick={onClick}
+    aria-current={isActive ? "step" : undefined}
+    className={`group flex w-full items-start gap-3 border-l-2 px-4 py-3.5 text-left transition-colors ${
+      isActive
+        ? "border-l-[#D92B2B] bg-[#F3F0EA] text-ink"
+        : "border-l-transparent text-muted hover:bg-[#F3F0EA]/60 hover:text-ink"
+    }`}
+  >
+    <span className={`telemetry w-6 shrink-0 text-[10px] ${isActive ? "text-brand" : "text-muted"}`}>
+      {String(step.num).padStart(2, "0")}
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="block text-xs font-semibold leading-5 text-ink">{step.title}</span>
+      <span className="mt-0.5 block truncate text-[10px] leading-4 text-muted">{step.subtitle}</span>
+    </span>
+    <span
+      className={`mt-1.5 h-1.5 w-1.5 shrink-0 ${
+        isActive ? "bg-brand" : "border border-[#D4CFC3] group-hover:border-secondary"
       }`}
-    >
-      <div
-        className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition-colors ${
-          isActive ? "bg-zinc-700" : "bg-white/[0.04] group-hover:bg-white/[0.07]"
-        }`}
-      >
-        <Icon className="w-3.5 h-3.5" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-mono text-zinc-600 shrink-0">{String(step.num).padStart(2, "0")}</span>
-          <span className="text-sm font-medium truncate">{step.title}</span>
-        </div>
-      </div>
-      <ChevronRight className={`w-3.5 h-3.5 shrink-0 transition-transform ${isActive ? "rotate-90 text-zinc-400" : "text-zinc-700"}`} />
-    </button>
-  );
-};
+      aria-hidden="true"
+    />
+  </button>
+);
 
 /* ─── Component: Schema block ──────────────────────── */
 const Schema: React.FC<{ label: string; badge: string; badgeColor: string; schema: string; description: string }> = ({
   label, badge, badgeColor, schema, description,
 }) => (
-  <div className="rounded-xl border border-white/[0.06] bg-surface-raised overflow-hidden">
-    <div className="px-4 py-3 border-b border-white/[0.05] flex items-center justify-between">
+  <div className="border border-[#D4CFC3] bg-[#FAF8F4]">
+    <div className="flex items-center justify-between gap-2 border-b border-[#D4CFC3] bg-[#F3F0EA]/70 px-4 py-2.5">
       <div className="flex items-center gap-2">
-        <Code2 className="w-3.5 h-3.5 text-zinc-500" />
-        <span className="text-xs font-semibold text-zinc-300">{label}</span>
+        <Code2 className="h-3.5 w-3.5 text-muted" />
+        <span className="text-xs font-semibold text-ink">{label}</span>
       </div>
-      <span className={`label px-2 py-0.5 rounded font-mono ${badgeColor}`}>{badge}</span>
+      <span className={`label font-mono ${badgeColor}`}>{badge}</span>
     </div>
-    <div className="px-4 py-3 space-y-2">
-      <p className="text-xs text-zinc-500 leading-relaxed">{description}</p>
-      <pre className="p-3 rounded-lg bg-bg text-xs font-mono text-zinc-400 overflow-x-auto leading-relaxed whitespace-pre-wrap">
+    <div className="space-y-2.5 p-4">
+      <p className="text-[11px] leading-relaxed text-secondary">{description}</p>
+      <pre className="overflow-x-auto whitespace-pre-wrap border border-[#D4CFC3] bg-[#F3F0EA] p-3 font-mono text-[10px] leading-relaxed text-ink">
         {schema}
       </pre>
     </div>
@@ -379,174 +376,159 @@ const PipelineVisualizerPage: React.FC = () => {
   const activeStep = STEPS.find((s) => s.id === activeId) ?? null;
 
   return (
-    <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10 space-y-10">
-      {/* Page header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
-        <div>
-          <div className="flex items-center gap-3 mb-3">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Analysis
-            </Link>
-          </div>
-          <p className="label mb-2">System Architecture</p>
-          <h1 className="text-2xl font-bold text-zinc-100 tracking-tight">
+    <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+      <div className="border border-[#111110] bg-[#FAF8F4]">
+        {/* Top schematic masthead bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#111110] bg-[#F3F0EA] px-5 py-2.5 font-mono text-[8.5px] uppercase tracking-[0.14em] text-muted sm:px-7">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-ink transition-colors hover:text-brand"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            Analysis
+          </Link>
+          <span className="telemetry flex items-center gap-2 text-secondary">
+            <FileJson className="h-3.5 w-3.5 text-brand" />
+            <span>POST /api/v1/analyze → AnalyzeResponse</span>
+          </span>
+        </div>
+
+        {/* Page editorial header */}
+        <header className="border-b border-[#111110] px-5 py-6 sm:px-8 sm:py-8">
+          <p className="label mb-3">Technical Schematic · 09 Stages</p>
+          <h1 className="font-serif text-[42px] leading-[0.95] tracking-[-0.03em] text-ink sm:text-[56px]">
             Backend Request Pipeline
           </h1>
-          <p className="text-sm text-zinc-500 mt-1.5 max-w-lg">
+          <p className="mt-4 max-w-2xl text-[14px] leading-6 text-secondary">
             Every email submission passes through {STEPS.length} sequential processing stages.
-            Click any step to inspect its input schema, internal operations, and output contract.
+            Select any stage to inspect its input schema, internal operations, and output contract.
           </p>
-        </div>
-        <div className="flex items-center gap-2 text-xs text-zinc-600 font-mono self-start sm:self-auto">
-          <FileJson className="w-4 h-4" />
-          <span>POST /api/v1/analyze → AnalyzeResponse</span>
-        </div>
-      </div>
+        </header>
 
-      {/* Main two-column layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6">
-
-        {/* Left: step list */}
-        <div className="card">
-          <div className="card-header">
-            <span className="text-sm font-semibold text-zinc-100">Processing Stages</span>
-            <span className="label font-mono">{STEPS.length} steps</span>
-          </div>
-          <div className="p-2 space-y-0.5">
-            {STEPS.map((step, idx) => (
-              <React.Fragment key={step.id}>
-                <StepPill
-                  step={step}
-                  isActive={activeId === step.id}
-                  onClick={() => setActiveId(activeId === step.id ? null : step.id)}
-                />
-                {idx < STEPS.length - 1 && (
-                  <div className="flex justify-center py-0.5">
-                    <ArrowDown className="w-3 h-3 text-zinc-700" />
-                  </div>
-                )}
-              </React.Fragment>
-            ))}
-          </div>
-        </div>
-
-        {/* Right: detail panel */}
-        <div>
-          {!activeStep ? (
-            <div className="h-full min-h-[400px] rounded-xl border border-dashed border-white/[0.07] flex flex-col items-center justify-center p-10 text-center">
-              <div className="w-12 h-12 rounded-xl bg-surface-raised border border-white/[0.07] flex items-center justify-center mb-4">
-                <Layers className="w-5 h-5 text-zinc-600" />
-              </div>
-              <p className="text-sm font-medium text-zinc-400 mb-1">Select a stage</p>
-              <p className="text-xs text-zinc-600 max-w-xs leading-relaxed">
-                Click any step on the left to inspect its input schema, internal operations, output types,
-                and technical specification.
-              </p>
+        {/* Main two-column broadsheet layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-[310px_minmax(0,1fr)]">
+          {/* Left: processing stages index */}
+          <aside className="border-b border-[#111110] lg:border-b-0 lg:border-r lg:border-[#D4CFC3]">
+            <div className="flex items-center justify-between border-b border-[#D4CFC3] bg-[#F3F0EA]/60 px-5 py-3">
+              <span className="label">Processing stages</span>
+              <span className="telemetry text-[9px] text-muted">{STEPS.length} steps</span>
             </div>
-          ) : (
-            <div className="card animate-fade-up">
-              {/* Detail header */}
-              <div className="card-header">
-                <div>
-                  <div className="flex items-center gap-2.5 mb-1">
-                    <span className="label font-mono">Step {String(activeStep.num).padStart(2, "0")}</span>
-                    <span className="text-sm font-semibold text-zinc-100">{activeStep.title}</span>
-                  </div>
-                  <p className="text-xs text-zinc-500">{activeStep.subtitle}</p>
-                </div>
-                <button
-                  onClick={() => setActiveId(null)}
-                  className="text-zinc-600 hover:text-zinc-300 transition-colors p-1"
-                  aria-label="Close detail"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+            <div className="divide-y divide-[#D4CFC3]">
+              {STEPS.map((step) => (
+                <StepPill key={step.id} step={step} isActive={activeId === step.id} onClick={() => setActiveId(step.id)} />
+              ))}
+            </div>
+          </aside>
+
+          {/* Right: stage detail folio */}
+          <div className="min-w-0 lg:sticky lg:top-[64px] lg:self-start">
+            {!activeStep ? (
+              <div className="flex min-h-[460px] flex-col items-center justify-center p-10 text-center">
+                <Layers className="mb-4 h-5 w-5 text-brand" />
+                <p className="font-serif text-[28px] leading-none text-ink">Select a stage.</p>
+                <p className="mt-2.5 max-w-xs text-xs leading-relaxed text-muted">
+                  Choose a numbered index on the left to inspect its route, source module, internal operations, and contract.
+                </p>
               </div>
-
-              {/* Route + file pills */}
-              <div className="px-5 py-3 border-b border-white/[0.05] flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface-raised border border-white/[0.06] font-mono text-xs text-zinc-400">
-                  <Code2 className="w-3 h-3 text-zinc-500" />
-                  {activeStep.route}
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface-raised border border-white/[0.06] font-mono text-xs text-zinc-500">
-                  {activeStep.file}
-                </span>
-              </div>
-
-              <div className="p-5 space-y-6">
-                {/* Internal operations */}
-                <div>
-                  <span className="label block mb-3">Internal Operations</span>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {activeStep.operations.map((op, i) => (
-                      <div
-                        key={i}
-                        className="flex items-start gap-3 p-3 rounded-lg bg-surface-raised border border-white/[0.05] text-xs text-zinc-400 leading-relaxed"
-                      >
-                        <span className="label font-mono mt-0.5 shrink-0 w-5 text-right">{i + 1}.</span>
-                        <span>{op}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Technical spec */}
-                <div className="p-3.5 rounded-lg bg-surface-raised border border-white/[0.05] flex items-start gap-3">
-                  <Cpu className="w-4 h-4 text-zinc-500 shrink-0 mt-0.5" />
+            ) : (
+              <article className="reveal-up overflow-hidden">
+                {/* Detail header */}
+                <div className="flex items-start justify-between gap-4 border-b border-[#D4CFC3] bg-[#F3F0EA]/60 px-5 py-4 sm:px-7">
                   <div>
-                    <span className="label block mb-1">Technical Specification</span>
-                    <p className="text-xs font-mono text-zinc-400 leading-relaxed">{activeStep.spec}</p>
+                    <div className="mb-1 flex items-center gap-2.5">
+                      <span className="telemetry text-[10px] font-semibold text-brand">
+                        {String(activeStep.num).padStart(2, "0")}
+                      </span>
+                      <span className="font-serif text-[26px] leading-none text-ink">{activeStep.title}</span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-secondary">{activeStep.subtitle}</p>
+                  </div>
+                  <button
+                    onClick={() => setActiveId(null)}
+                    className="border border-[#D4CFC3] bg-[#FAF8F4] p-1.5 text-muted transition-colors hover:border-[#111110] hover:text-ink"
+                    aria-label="Close detail"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {/* Route + Source strip */}
+                <div className="grid grid-cols-1 border-b border-[#D4CFC3] sm:grid-cols-2">
+                  <div className="border-b border-[#D4CFC3] px-5 py-3.5 sm:border-b-0 sm:border-r sm:px-7">
+                    <p className="label mb-1.5">Route</p>
+                    <p className="break-words font-mono text-[10.5px] leading-5 text-ink">{activeStep.route}</p>
+                  </div>
+                  <div className="px-5 py-3.5 sm:px-7">
+                    <p className="label mb-1.5">Source file</p>
+                    <p className="break-words font-mono text-[10.5px] leading-5 text-secondary">{activeStep.file}</p>
                   </div>
                 </div>
 
-                {/* Input + Output schemas */}
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                  <Schema
-                    label="Input Schema"
-                    badge="→ incoming"
-                    badgeColor="text-sky-400 bg-sky-500/10"
-                    schema={activeStep.inputSchema}
-                    description={activeStep.inputLabel}
-                  />
-                  <Schema
-                    label="Output Contract"
-                    badge="← return"
-                    badgeColor="text-emerald-400 bg-emerald-500/10"
-                    schema={activeStep.outputSchema}
-                    description={activeStep.outputLabel}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+                <div className="space-y-6 p-5 sm:p-7">
+                  {/* Internal operations */}
+                  <div>
+                    <span className="label mb-3 block">Internal operations</span>
+                    <div className="grid grid-cols-1 divide-y divide-[#D4CFC3] border-y border-[#D4CFC3]">
+                      {activeStep.operations.map((op, i) => (
+                        <div key={i} className="flex items-start gap-3 py-3 text-xs leading-5 text-ink">
+                          <span className="telemetry mt-0.5 w-5 shrink-0 text-right text-[9.5px] font-semibold text-brand">
+                            {String(i + 1).padStart(2, "0")}
+                          </span>
+                          <span>{op}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
 
-      {/* Flow summary bar at bottom */}
-      <div className="card">
-        <div className="p-5">
-          <span className="label block mb-3">Complete request flow</span>
+                  {/* Technical spec */}
+                  <div className="flex items-start gap-3 border-l-[3px] border-[#111110] bg-[#F3F0EA] px-4 py-3.5">
+                    <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+                    <div>
+                      <span className="label mb-1 block">Technical specification</span>
+                      <p className="font-mono text-[10.5px] leading-relaxed text-ink">{activeStep.spec}</p>
+                    </div>
+                  </div>
+
+                  {/* Input + Output schemas */}
+                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                    <Schema
+                      label="Input Schema"
+                      badge="→ incoming"
+                      badgeColor="text-muted"
+                      schema={activeStep.inputSchema}
+                      description={activeStep.inputLabel}
+                    />
+                    <Schema
+                      label="Output Contract"
+                      badge="← return"
+                      badgeColor="text-muted"
+                      schema={activeStep.outputSchema}
+                      description={activeStep.outputLabel}
+                    />
+                  </div>
+                </div>
+              </article>
+            )}
+          </div>
+        </div>
+
+        {/* Complete request flow summary bar */}
+        <div className="border-t border-[#111110] bg-[#F3F0EA] px-5 py-4 sm:px-7">
+          <span className="label mb-3 block">Complete request flow</span>
           <div className="flex flex-wrap items-center gap-1.5">
             {STEPS.map((step, i) => (
               <React.Fragment key={step.id}>
                 <button
                   onClick={() => setActiveId(step.id)}
-                  className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${
+                  className={
                     activeId === step.id
-                      ? "bg-zinc-700 text-zinc-100"
-                      : "bg-surface-raised border border-white/[0.05] text-zinc-500 hover:text-zinc-300 hover:bg-white/[0.05]"
-                  }`}
+                      ? "border border-[#D92B2B] bg-[#D92B2B] px-2.5 py-1.5 font-mono text-[9px] font-semibold text-white"
+                      : "border border-[#D4CFC3] bg-[#FAF8F4] px-2.5 py-1.5 font-mono text-[9px] text-secondary transition-colors hover:border-[#111110] hover:text-ink"
+                  }
                 >
                   {step.num}. {step.title.split(" ")[0]}
                 </button>
-                {i < STEPS.length - 1 && (
-                  <ChevronRight className="w-3 h-3 text-zinc-700 shrink-0" />
-                )}
+                {i < STEPS.length - 1 && <ChevronRight className="h-3 w-3 shrink-0 text-muted" />}
               </React.Fragment>
             ))}
           </div>

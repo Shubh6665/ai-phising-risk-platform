@@ -42,7 +42,11 @@ data/processed/*
 !data/processed/.gitkeep
 model_artifacts/*
 !model_artifacts/.gitkeep
+!model_artifacts/ml/
+model_artifacts/ml/*
+!model_artifacts/ml/classical_model.joblib
 *.joblib
+!model_artifacts/ml/classical_model.joblib
 *.pkl
 # Transformer weights/checkpoints git mein kabhi nahi.
 *.safetensors

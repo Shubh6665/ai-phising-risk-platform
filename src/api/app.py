@@ -1,6 +1,8 @@
 """FastAPI application factory."""
 
 import os
+import shutil
+from pathlib import Path
 import torch
 import transformers
 from contextlib import asynccontextmanager
@@ -32,6 +34,18 @@ HF_REVISION = "0fa035f65ea98c94a33f24778c210695636efddd"
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("application_startup")
     try:
+        # On read-only serverless hosts (e.g. Vercel), redirect Hugging Face / Torch caches and Chroma SQLite to /tmp
+        if os.environ.get("VERCEL"):
+            os.environ.setdefault("HF_HOME", "/tmp/huggingface")
+            os.environ.setdefault("SENTENCE_TRANSFORMERS_HOME", "/tmp/sentence_transformers")
+            os.environ.setdefault("TORCH_HOME", "/tmp/torch")
+            src_chroma = Path(settings.CHROMA_PERSIST_DIR)
+            tmp_chroma = Path("/tmp/chroma_db")
+            if src_chroma.exists() and not tmp_chroma.exists():
+                shutil.copytree(src_chroma, tmp_chroma)
+            if tmp_chroma.exists():
+                settings.CHROMA_PERSIST_DIR = str(tmp_chroma)
+
         # 1. Load Classical ML Model (Random Forest)
         app.state.classical_model = load_model(DEFAULT_MODEL_PATH)
         logger.info("classical_model_loaded", path=str(DEFAULT_MODEL_PATH))
@@ -174,3 +188,6 @@ def create_app() -> FastAPI:
     app.include_router(analyze_router, prefix="/api/v1", tags=["Analysis"])
     
     return app
+
+
+app = create_app()
